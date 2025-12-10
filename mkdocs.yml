@@ -1,0 +1,18 @@
+site_name: Detection as Code
+site_description: Documentation for CrowdStrike Falcon Detections
+theme:
+  name: material
+  palette: 
+    scheme: slate
+    primary: indigo
+  features:
+    - navigation.sections
+    - navigation.indexes
+
+nav:
+  - Home: index.md
+  - Pipeline: pipeline.md
+  - Detections: detections/index.md
+
+plugins:
+  - search

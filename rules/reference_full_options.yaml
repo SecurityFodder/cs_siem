@@ -1,0 +1,37 @@
+name: "Reference Rule - All Options"
+unique_id: "00000000-0000-0000-0000-000000000001"
+description: >
+  A comprehensive example showing all available options for a detection rule using the Falcon Correlation Rules API schema.
+# Severity: 1=Info, 2=Low, 3=Medium, 4=High, 5=Critical
+severity: 3
+# Status: "enabled" or "disabled"
+status: "enabled"
+tactic: "Credential Access"
+technique: "OS Credential Dumping"
+comment: "Reference rule complying with FalconPy schema"
+trigger_on_create: true
+
+search:
+  # The actual FQL query
+  filter: "event_simpleName=ProcessRollup2 | count(ContextProcessId) > 5"
+  # Time window to check
+  lookback: "1h"
+  # outcome: "detection" or "incident"? usually "detection"
+  outcome: "detection"
+  # trigger_mode: "schedule" or "match" (streaming)
+  trigger_mode: "schedule"
+
+operation:
+  schedule:
+    # Cron-like syntax
+    definition: "0 * * * *"
+  # UTC timestamps for validity window (optional)
+  # start_on: "2024-01-01T00:00:00Z"
+
+notifications:
+  - type: "email"
+    config:
+      recipients: ["security@example.com"]
+      severity: "medium"
+    options:
+      additionalProp1: "custom-value"

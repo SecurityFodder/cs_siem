@@ -1,0 +1,88 @@
+---
+- name: Verify API Credentials
+  fail:
+    msg: "FALCON_CLIENT_ID and FALCON_CLIENT_SECRET must be set."
+  when: falcon_client_id == "" or falcon_client_secret == ""
+
+- name: Get OAuth2 Token
+  uri:
+    url: "{{ falcon_api_url }}/oauth2/token"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      client_id: "{{ falcon_client_id }}"
+      client_secret: "{{ falcon_client_secret }}"
+    ca_path: "{{ falcon_ca_cert }}"
+    return_content: true
+  register: falcon_auth_response
+
+- name: Set Access Token Fact
+  set_fact:
+    falcon_token: "{{ falcon_auth_response.json.access_token }}"
+
+- name: Find local detection rules
+  find:
+    paths: "{{ rules_dir }}"
+    patterns: "*.yaml,*.yml"
+  register: local_rules_files
+
+- name: Load local rules
+  include_vars:
+    file: "{{ item.path }}"
+    name: "local_rule_{{ item.path | basename | regex_replace('[^a-zA-Z0-9_]', '_') }}"
+  with_items: "{{ local_rules_files.files }}"
+  register: loaded_rules_results
+
+- name: Construct list of local rules
+  set_fact:
+    local_rules_list: "{{ local_rules_list | default([]) + [lookup('vars', 'local_rule_' + item.path | basename | regex_replace('[^a-zA-Z0-9_]', '_'))] }}"
+  with_items: "{{ local_rules_files.files }}"
+
+# In a real implementation for LogScale, this would likely hit the /api/v1/search/alerts or relevant endpoint
+# For this "generic" example assuming a REST interface:
+
+# Pruning & Mapping Logic
+- name: Fetch ALL remote rules from Falcon
+  uri:
+    url: "{{ falcon_api_url }}/correlation-rules/entities/rules/v1?limit=500" # Increase limit as needed
+    method: GET
+    ca_path: "{{ falcon_ca_cert }}"
+    headers:
+      Authorization: "Bearer {{ falcon_token }}"
+    return_content: true
+  register: all_remote_rules_response
+
+# Parse Remote Rules to build {UUID: FalconID} map
+# We look for "[ID:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx]" in the comment
+- name: Map Remote Rules by Unique ID
+  set_fact:
+    # extraction using regex_search to find the ID tag
+    # then split/replace to get just the UUID string
+    remote_id_map: "{{ remote_id_map | default({}) | combine( { (item.comment | regex_search('\\[ID:([a-f0-9\\-]+)\\]') | replace('[ID:', '') | replace(']', '')): item.id } ) }}"
+  loop: "{{ all_remote_rules_response.json.resources | default([]) }}"
+  when: item.comment is defined and (item.comment | regex_search('\\[ID:([a-f0-9\\-]+)\\]'))
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Extract Local Rule UUIDs
+  set_fact:
+    local_rule_uuids: "{{ local_rules_list | map(attribute='unique_id') | list }}"
+
+# Sync Loop (Create/Update based on ID map)
+- name: Sync Rules (Create/Update)
+  include_tasks: sync_rule.yml
+  loop: "{{ local_rules_list }}"
+  loop_control:
+    loop_var: current_rule
+
+- name: Identify Orphaned Rules (Remote UUIDs NOT in Local)
+  set_fact:
+    rules_to_delete_ids: "{{ rules_to_delete_ids | default([]) + [item.value] }}"
+  loop: "{{ remote_id_map | dict2items }}"
+  when: item.key not in local_rule_uuids
+
+- name: Delete Orphaned Rules
+  include_tasks: delete_rule.yml
+  loop: "{{ rules_to_delete_ids | default([]) }}"
+  loop_control:
+    loop_var: rule_id_to_delete

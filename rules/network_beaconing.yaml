@@ -1,0 +1,25 @@
+name: "Network Beaconing - High Frequency to Rare Domain"
+unique_id: "3e8e0492-423c-64e4-d702-3e53437d6193"
+description: >
+  Identifies internal hosts making high-frequency connections to a domain that is rarely seen across the environment.
+severity: 3
+status: "enabled"
+tactic: "Command and Control"
+technique: "Application Layer Protocol"
+
+search:
+  filter: |
+    event_simpleName=DnsRequest
+    | DomainName != "*google.com" AND DomainName != "*microsoft.com"
+    | groupBy([DomainName], function=[count(), collect([ContextProcessId, ClientIP])])
+    | count > 100
+    | sort(count, order=desc)
+  lookback: "1h"
+  outcome: "detection"
+  trigger_mode: "schedule"
+
+operation:
+  schedule:
+    definition: "0 * * * *"
+
+notifications: []

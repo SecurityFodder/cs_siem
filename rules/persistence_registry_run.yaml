@@ -1,0 +1,26 @@
+name: "Persistence - Registry Run Key Modification"
+unique_id: "4f9f15a3-534d-75f5-e813-4f64548e7204"
+description: "Detects modifications to the Windows Registry Run keys, a common persistence mechanism."
+severity: 4
+status: "enabled"
+tactic: "Persistence"
+technique: "Boot or Logon Autostart Execution"
+
+search:
+  filter: |
+    event_simpleName=RegistryValueSet
+    | RegistryPath="*\\Microsoft\\Windows\\CurrentVersion\\Run\\*" OR RegistryPath="*\\Microsoft\\Windows\\CurrentVersion\\RunOnce\\*"
+    | Data!="*program files*" AND Data!="*system32*"
+    | where NOT (Data match "ChromeUpdate" OR Data match "OneDrive")
+  lookback: "1h"
+  outcome: "detection"
+  trigger_mode: "schedule"
+
+operation:
+  schedule:
+    definition: "0 * * * *"
+
+notifications:
+  - type: "email"
+    config:
+      recipients: ["secops@example.com"]

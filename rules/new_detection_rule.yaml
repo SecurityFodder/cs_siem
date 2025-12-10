@@ -1,0 +1,19 @@
+﻿name: "New Detection Rule"
+unique_id: "14df5202-2fb4-4b38-857d-7e6f9a9a463b"
+description: "Description of the detection."
+severity: 3
+status: "enabled"
+tactic: "Execution"
+technique: "Command and Scripting Interpreter"
+
+search:
+  filter: "event_simpleName=ProcessRollup2"
+  lookback: "1h"
+  outcome: "detection"
+  trigger_mode: "schedule"
+
+operation:
+  schedule:
+    definition: "0 * * * *"
+
+notifications: []

@@ -1,0 +1,10 @@
+services:
+  ansible:
+    build: .
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    working_dir: /app/ansible
+    entrypoint: ["docker-entrypoint.sh"]
+    command: ["/bin/bash"]

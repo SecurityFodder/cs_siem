@@ -1,0 +1,19 @@
+---
+- name: Sync Detection Rules to CrowdStrike Falcon Next-Gen SIEM
+  hosts: local
+  gather_facts: false
+  vars:
+    # These should be provided via environment variables or a vault for security
+    falcon_api_url: "{{ lookup('env', 'FALCON_API_URL') | default('https://api.crowdstrike.com', true) }}"
+    falcon_client_id: "{{ lookup('env', 'FALCON_CLIENT_ID') }}"
+    falcon_client_secret: "{{ lookup('env', 'FALCON_CLIENT_SECRET') }}"
+    falcon_ca_cert: "{{ lookup('env', 'FALCON_CA_CERT') | default(omit) }}"
+    rules_dir: "{{ playbook_dir }}/../rules"
+
+  environment:
+    http_proxy: "{{ lookup('env', 'HTTP_PROXY') | default(omit) }}"
+    https_proxy: "{{ lookup('env', 'HTTPS_PROXY') | default(omit) }}"
+    no_proxy: "{{ lookup('env', 'NO_PROXY') | default(omit) }}"
+
+  roles:
+    - falcon_sync

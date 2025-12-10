@@ -1,0 +1,9 @@
+---
+- name: "Delete Rule ID: {{ rule_id_to_delete }}"
+  uri:
+    url: "{{ falcon_api_url }}/correlation-rules/entities/rules/v1?ids={{ rule_id_to_delete }}"
+    method: DELETE
+    ca_path: "{{ falcon_ca_cert }}"
+    headers:
+      Authorization: "Bearer {{ falcon_token }}"
+    status_code: 200

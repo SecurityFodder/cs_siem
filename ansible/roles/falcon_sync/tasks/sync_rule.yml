@@ -1,0 +1,39 @@
+---
+- name: Determine if Rule Exists Remotely (by UUID)
+  set_fact:
+    existing_rule_id: "{{ remote_id_map[current_rule.unique_id] | default('') }}"
+
+- name: Prepare Rule Body (Inject ID into Comment)
+  set_fact:
+    # Append [ID:uuid] to existing comment, or create new comment
+    rule_body: "{{ current_rule | combine({'comment': (current_rule.comment | default('') + ' [ID:' + current_rule.unique_id + ']') | trim }) }}"
+
+# Note: We remove 'unique_id' from the body sent to API because the API doesn't know this field.
+# Ansible 'combine' doesn't easily delete, so we might send it. extra fields are usually ignored by JSON APIs.
+# If strict, we'd need to filter. Assuming "Uber Class Support" (flexible).
+
+- name: "Create Rule: {{ current_rule.name }}"
+  uri:
+    url: "{{ falcon_api_url }}/correlation-rules/entities/rules/v1"
+    method: POST
+    ca_path: "{{ falcon_ca_cert }}"
+    headers:
+      Authorization: "Bearer {{ falcon_token }}"
+      Content-Type: "application/json"
+    body_format: json
+    body: "{{ rule_body }}"
+    status_code: 201
+  when: existing_rule_id == ""
+
+- name: "Update Rule: {{ current_rule.name }}"
+  uri:
+    url: "{{ falcon_api_url }}/correlation-rules/entities/rules/v1/{{ existing_rule_id }}"
+    method: PATCH
+    ca_path: "{{ falcon_ca_cert }}"
+    headers:
+      Authorization: "Bearer {{ falcon_token }}"
+      Content-Type: "application/json"
+    body_format: json
+    body: "{{ rule_body }}"
+    status_code: 200
+  when: existing_rule_id != ""

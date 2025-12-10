@@ -1,0 +1,19 @@
+name: "Suspicious Cmd.exe execution"
+unique_id: "1d6c8270-201a-42c2-b5e0-1c31215b4971"
+description: "Detects usage of cmd.exe with suspicious arguments."
+severity: 4
+status: "enabled"
+tactic: "Execution"
+technique: "Command and Scripting Interpreter"
+
+search:
+  filter: |
+    event_simpleName=ProcessRollup2 FileName=cmd.exe CommandLine="* /c *"
+  lookback: "15m"
+  outcome: "detection"
+  trigger_mode: "match" # Assuming streaming for this simple rule
+
+# Operation for streaming rules might not need schedule, but if needed:
+# operation: ...
+
+notifications: [] # No notifications for this example
